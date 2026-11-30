@@ -48,7 +48,19 @@
         map-options
         :options="templateOptions"
         :label="$t('app.export_template')"
-      />
+      >
+        <!-- The description of each template below its name -->
+        <template #option="scope">
+          <q-item v-bind="scope.itemProps">
+            <q-item-section>
+              <q-item-label>{{ scope.opt.label }}</q-item-label>
+              <q-item-label v-if="scope.opt.description" caption>{{
+                scope.opt.description
+              }}</q-item-label>
+            </q-item-section>
+          </q-item>
+        </template>
+      </q-select>
       <q-btn
         flat
         round
@@ -94,6 +106,9 @@
       v-model="isTemplatesDialogOpen"
       :selected-id="templateId"
       :field-options="fieldOptions"
+      :preview-items="exportItems"
+      :preview-context="exportContext"
+      :item-type="selectedType"
       @saved="onTemplatesSaved"
     />
   </div>
@@ -113,6 +128,7 @@ import {
   fieldLabel,
 } from "@/services/export/exportModel";
 import { toMarkdown } from "@/services/export/markdownExport";
+import { loadAttachmentBlob } from "@/services/thumbnails";
 
 const TEMPLATE_ID_KEY = "exportTemplateId";
 
@@ -166,7 +182,11 @@ export default {
       );
     },
     templateOptions() {
-      return this.templates.map((t) => ({ label: t.name, value: t.id }));
+      return this.templates.map((t) => ({
+        label: t.name,
+        value: t.id,
+        description: t.description,
+      }));
     },
     exportContext() {
       return {
@@ -180,6 +200,9 @@ export default {
           [].concat(t.type),
         ),
         tableFields: this.checkedFieldNames,
+        imagesLabel: this.$t("app.export_images_column"),
+        // Children written with another template.
+        templates: this.templates,
         itemsByUuid: new Map(
           this.checkedTrenchesItems.map((item) => [item.IdentifierUUID, item]),
         ),
@@ -193,7 +216,7 @@ export default {
       ]);
       return [...fields]
         .map((field) => {
-          const label = fieldLabel(field, this.exportContext);
+          const label = fieldLabel({ field, context: this.exportContext });
           return {
             value: field,
             label: label === field ? field : `${label} (${field})`,
@@ -223,11 +246,42 @@ export default {
     },
   },
   methods: {
-    onTemplatesSaved(templates, currentId) {
+    onTemplatesSaved({ templates, currentId }) {
       this.templates = templates.map((t) => ({ ...t, docx: { ...t.docx } }));
       if (currentId) {
         this.templateId = currentId;
       }
+    },
+
+    // Photos of the notices: read from the browser cache, or downloaded.
+    imageExportOptions() {
+      let progress = null;
+      return {
+        loadImage: (image) =>
+          loadAttachmentBlob({
+            attachment: { name: image.name, checksum: image.checksum },
+            trench: image.trench,
+          }),
+        onProgress: ({ done, total }) => {
+          const message = this.$t("app.export_images_progress", {
+            done,
+            total,
+          });
+          if (!progress) {
+            progress = Notify.create({
+              group: false,
+              timeout: 0,
+              spinner: true,
+              message,
+            });
+          } else {
+            progress({ message });
+          }
+          if (done === total) {
+            progress({ timeout: 1500, spinner: false });
+          }
+        },
+      };
     },
 
     async exportDocument(format) {
@@ -242,11 +296,11 @@ export default {
 
       this.exportingFormat = format;
       try {
-        const model = buildExportModel(
-          this.exportItems,
+        const model = buildExportModel({
+          items: this.exportItems,
           template,
-          this.exportContext,
-        );
+          context: this.exportContext,
+        });
         let blob;
         if (format === "md") {
           blob = new Blob([toMarkdown(model)], {
@@ -254,15 +308,19 @@ export default {
           });
         } else if (format === "xlsx") {
           const { toXlsx } = await import("@/services/export/xlsxExport");
-          blob = await toXlsx(model, template);
+          blob = await toXlsx({ model, template });
         } else {
           const { toDocx } = await import("@/services/export/docxExport");
-          blob = await toDocx(model, template);
+          blob = await toDocx({
+            model,
+            template,
+            options: this.imageExportOptions(),
+          });
         }
 
         const link = document.createElement("a");
         link.href = URL.createObjectURL(blob);
-        link.download = exportFileName(model, format);
+        link.download = exportFileName({ model, extension: format });
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 0);
       } catch (error) {
