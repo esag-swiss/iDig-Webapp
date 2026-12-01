@@ -1,6 +1,9 @@
+import { migrateNotice } from "@/services/export/noticeTemplate";
+import { DEFAULT_IMAGE_OPTIONS } from "@/services/export/noticeImages";
+
 const STORAGE_KEY = "exportTemplates";
 
-export const DEFAULT_DOCX_OPTIONS = {
+const DEFAULT_DOCX_OPTIONS = {
   orientation: "portrait", // portrait | landscape
   font: "Calibri",
   fontSize: 10, // pt
@@ -10,50 +13,106 @@ export const DEFAULT_DOCX_OPTIONS = {
 
 const BASE_TEMPLATE = {
   name: "",
-  layout: "listing", // catalogue: one sheet per item | listing: one table per type
+  description: "",
+  layout: "table", // record | table | notice | gallery
   title: "{project} – {trenches}",
-  itemTitle: "{Identifier} – {Title}",
-  fieldsMode: "table", // table: visible table columns | all: every filled field | custom
+  itemTitle: "{Identifier} – {Title}", // record only
+  fieldsMode: "visible", // visible | filled | custom
+  // Custom content: { label, text, useTemplate } where text is written like a
+  // notice. The label is not used by the notice layout.
   fields: [],
+  images: DEFAULT_IMAGE_OPTIONS,
   sortBy: "Identifier",
   skipEmpty: true,
   docx: DEFAULT_DOCX_OPTIONS,
 };
 
-export const DEFAULT_TEMPLATES = [
+const DEFAULT_TEMPLATES = [
   {
     ...BASE_TEMPLATE,
     id: "catalogue",
-    name: "Catalogue",
-    layout: "catalogue",
-    fieldsMode: "all",
+    name: "Record",
+    layout: "record",
+    fieldsMode: "filled",
   },
   {
     ...BASE_TEMPLATE,
     id: "listing",
-    name: "Listing",
-    layout: "listing",
+    name: "Table",
+    layout: "table",
     docx: { ...DEFAULT_DOCX_OPTIONS, orientation: "landscape" },
+  },
+  {
+    ...BASE_TEMPLATE,
+    id: "gallery",
+    name: "Gallery",
+    layout: "gallery",
+    fieldsMode: "custom",
+    fields: ["**{Identifier}**", "{Title}"],
+    images: { ...DEFAULT_IMAGE_OPTIONS, maxHeight: 5 },
   },
 ];
 
-// Fills the keys missing from a stored or imported template with defaults, so
-// templates saved by an older version keep working.
-export function normalizeTemplate(template) {
+// Names used by the first versions.
+const OLD_LAYOUTS = { catalogue: "record", listing: "table" };
+const OLD_FIELDS_MODES = { table: "visible", all: "filled" };
+const LAYOUTS = ["record", "table", "notice", "gallery"];
+const FIELDS_MODES = ["visible", "filled", "custom"];
+
+// The text of a notice was first saved in `notice`, then in `noticeText`; a
+// notice saved before the fields modes existed is a custom text.
+function migratedFields({ template, layout, fieldsMode }) {
+  const fields = Array.isArray(template.fields) ? template.fields : [];
+  const oldText = template.noticeText ?? template.notice;
+  if (layout !== "notice" || oldText === undefined) {
+    return { fields, fieldsMode };
+  }
+  const mode = template.noticeText === undefined ? "custom" : fieldsMode;
+  if (mode === "custom" || fields.length === 0) {
+    return {
+      fields: [{ label: "", text: migrateNotice(oldText) }],
+      fieldsMode: mode,
+    };
+  }
+  return { fields, fieldsMode: mode };
+}
+
+function withoutOldNoticeKeys(template) {
+  const rest = { ...template };
+  delete rest.notice;
+  delete rest.noticeText;
+  return rest;
+}
+
+// Templates saved by an older version keep working: missing keys get their
+// default and old names are converted.
+function normalizeTemplate(template) {
+  const rest = withoutOldNoticeKeys(template);
+  const layout = OLD_LAYOUTS[rest.layout] ?? rest.layout;
+  const { fields, fieldsMode } = migratedFields({
+    template,
+    layout,
+    fieldsMode: OLD_FIELDS_MODES[rest.fieldsMode] ?? rest.fieldsMode,
+  });
   return {
     ...BASE_TEMPLATE,
-    ...template,
+    ...rest,
     id: template.id || newTemplateId(),
-    fields: Array.isArray(template.fields) ? template.fields : [],
-    docx: { ...DEFAULT_DOCX_OPTIONS, ...template.docx },
+    layout: LAYOUTS.includes(layout) ? layout : BASE_TEMPLATE.layout,
+    fieldsMode: FIELDS_MODES.includes(fieldsMode)
+      ? fieldsMode
+      : BASE_TEMPLATE.fieldsMode,
+    fields,
+    images: { ...DEFAULT_IMAGE_OPTIONS, ...rest.images },
+    docx: { ...DEFAULT_DOCX_OPTIONS, ...rest.docx },
   };
 }
 
-export function newTemplateId() {
+function newTemplateId() {
   return `template-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-export function loadTemplates() {
+function loadTemplates() {
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
     if (Array.isArray(stored) && stored.length > 0) {
@@ -65,17 +124,32 @@ export function loadTemplates() {
   return DEFAULT_TEMPLATES.map(normalizeTemplate);
 }
 
-export function saveTemplates(templates) {
+function saveTemplates(templates) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(templates));
 }
 
-// Templates are shared between users as a JSON file.
-export function parseTemplatesFile(text) {
+function isTemplate(value) {
+  return value && typeof value === "object" && value.layout;
+}
+
+// Imported templates get new ids, so that importing never overwrites one.
+function parseTemplatesFile(text) {
   const parsed = JSON.parse(text);
   const list = Array.isArray(parsed) ? parsed : [parsed];
-  if (!list.every((t) => t && typeof t === "object" && t.layout)) {
+  if (!list.every(isTemplate)) {
     throw new Error("Invalid export templates file");
   }
-  // New ids so importing never overwrites an existing template.
-  return list.map((t) => normalizeTemplate({ ...t, id: newTemplateId() }));
+  return list.map((template) =>
+    normalizeTemplate({ ...template, id: newTemplateId() }),
+  );
 }
+
+export {
+  DEFAULT_DOCX_OPTIONS,
+  DEFAULT_TEMPLATES,
+  loadTemplates,
+  newTemplateId,
+  normalizeTemplate,
+  parseTemplatesFile,
+  saveTemplates,
+};

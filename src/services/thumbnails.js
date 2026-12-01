@@ -113,4 +113,9 @@ function reloadThumbnailUrl({ attachment, trench }) {
   });
 }
 
-export { thumbnailAttachment, loadThumbnailUrl, reloadThumbnailUrl };
+export {
+  thumbnailAttachment,
+  loadThumbnailUrl,
+  reloadThumbnailUrl,
+  loadThumbnailBlob as loadAttachmentBlob,
+};
