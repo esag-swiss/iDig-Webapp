@@ -767,7 +767,7 @@ export default {
       deep: true,
     },
     currentId(id) {
-      this.$emit("saved", this.templates, id);
+      this.$emit("saved", { templates: this.templates, currentId: id });
     },
   },
 
