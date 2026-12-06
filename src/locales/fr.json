@@ -179,6 +179,9 @@
     "archived_badge": "Archive",
     "archived_not_editable": "Item archivé : modification impossible",
     "archived_items_modified": "Les items archivés suivants ne peuvent pas être modifiés : {items}",
+    "trench_saved": "{trench} : modifications enregistrées sur le serveur.",
+    "trench_nothing_to_save": "{trench} : aucun changement à enregistrer, le serveur a déjà ces données.",
+    "trench_save_forbidden": "{trench} : ce compte ne peut pas écrire dans ce secteur, rien n'a été enregistré.",
     "pagination": {
       "first": "Premier",
       "first_title": "Première page",

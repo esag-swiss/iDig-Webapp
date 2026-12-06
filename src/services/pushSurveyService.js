@@ -8,6 +8,7 @@ import {
   getPendingAttachment,
   deletePendingAttachment,
   readDataInIndexedDB,
+  storeDataInIndexedDB,
 } from "@/services/indexedDbManager";
 import i18n from "@/i18n";
 
@@ -47,6 +48,33 @@ function isArchivedConflict(error) {
   );
 }
 
+function copySurveys(surveys) {
+  return JSON.parse(JSON.stringify(surveys));
+}
+
+// The store items are kept as they are: the item form edits these objects,
+// so replacing them would silently drop the next changes made in the form.
+async function rememberSyncedSurveys({ trenchName, syncedSurveys }) {
+  const db = await openDB();
+  await storeDataInIndexedDB(db, trenchName, syncedSurveys);
+}
+
+function notifySyncStatus({ status, trenchName }) {
+  const notifications = {
+    pushed: { type: "positive", key: "app.trench_saved" },
+    ok: { type: "warning", key: "app.trench_nothing_to_save" },
+    forbidden: { type: "negative", key: "app.trench_save_forbidden" },
+  };
+  const notification = notifications[status];
+  if (!notification) {
+    return;
+  }
+  Notify.create({
+    type: notification.type,
+    message: i18n.global.t(notification.key, { trench: trenchName }),
+  });
+}
+
 async function uploadMissingAttachments(trenchName, missing, surveys) {
   const checksums = attachmentChecksumsFromSurveys(surveys);
   const db = await openDB();
@@ -84,6 +112,7 @@ export async function pushSurvey({
   projectPreferencesBase64,
 }) {
   const dataStore = useDataStore();
+  const sentSurveys = copySurveys(trenchSurvey);
   let surveys = removeTrenchProp(trenchSurvey);
 
   const modifiedArchived = findModifiedArchivedItems(
@@ -144,13 +173,11 @@ export async function pushSurvey({
       JSON.stringify(dataStore.checkedTrenchesVersion),
     );
 
-    dataStore.UpdateSyncTrenchData(trenchName, surveys);
+    await rememberSyncedSurveys({ trenchName, syncedSurveys: sentSurveys });
     await clearPendingAttachments(surveys);
-    Notify.create({
-      type: "positive",
-      message: trenchName + " saved",
-    });
-    // TODO gérer status 'FORBIDDEN' 'OK'
+    notifySyncStatus({ status: resp.data.status, trenchName });
+  } else if (resp.data.status === "forbidden") {
+    notifySyncStatus({ status: resp.data.status, trenchName });
   } else if (resp.data.status === "pull") {
     dataStore.setSyncPatches(resp.data.updates);
     dataStore.setSyncTrench(trenchName);
