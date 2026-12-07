@@ -113,7 +113,7 @@ export async function pushSurvey({
 }) {
   const dataStore = useDataStore();
   const sentSurveys = copySurveys(trenchSurvey);
-  let surveys = removeTrenchProp(trenchSurvey);
+  let surveys = removeTrenchProp(sentSurveys);
 
   const modifiedArchived = findModifiedArchivedItems(
     await lastSyncedSurveys(trenchName),

@@ -123,6 +123,25 @@ describe("pushSurveyService", () => {
       });
     });
 
+    describe("when an item changes while the push is prepared", () => {
+      it("should remember as synced exactly what it sent", async () => {
+        item.Extra = { value: "before" };
+        readDataInIndexedDB.mockImplementation(async () => {
+          item.Extra.value = "typed during the push";
+          return null;
+        });
+        apiPushTrench.mockResolvedValue({
+          data: { status: "pushed", version: "v2" },
+        });
+
+        await push(dataStore.checkedTrenchesData.T1);
+
+        expect(storeDataInIndexedDB.mock.calls[0][2][0].Extra).toEqual(
+          apiPushTrench.mock.calls[0][2][0].Extra,
+        );
+      });
+    });
+
     describe("when the server receives no change", () => {
       it("should warn that nothing was saved", async () => {
         apiPushTrench.mockResolvedValue({
