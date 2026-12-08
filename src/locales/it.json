@@ -173,6 +173,9 @@
     "archived_badge": "Archivio",
     "archived_not_editable": "Elemento archiviato: modifica non consentita",
     "archived_items_modified": "I seguenti elementi archiviati non possono essere modificati: {items}",
+    "trench_saved": "{trench}: modifiche salvate sul server.",
+    "trench_nothing_to_save": "{trench}: nessuna modifica da salvare, il server ha già questi dati.",
+    "trench_save_forbidden": "{trench}: questo account non può scrivere in questo settore, non è stato salvato nulla.",
     "pagination": {
       "first": "Primo",
       "first_title": "Prima pagina",

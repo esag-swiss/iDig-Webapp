@@ -173,6 +173,9 @@
     "archived_badge": "Archiv",
     "archived_not_editable": "Archiviertes Element: Bearbeitung nicht möglich",
     "archived_items_modified": "Die folgenden archivierten Elemente können nicht geändert werden: {items}",
+    "trench_saved": "{trench}: Änderungen auf dem Server gespeichert.",
+    "trench_nothing_to_save": "{trench}: keine Änderung zu speichern, der Server hat diese Daten bereits.",
+    "trench_save_forbidden": "{trench}: Dieses Konto darf in diesen Sektor nicht schreiben, nichts wurde gespeichert.",
     "pagination": {
       "first": "Erste",
       "first_title": "Erste Seite",

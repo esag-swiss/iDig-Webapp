@@ -16,8 +16,12 @@ vi.mock("@/services/indexedDbManager", () => ({
 
 import { Notify } from "quasar";
 import { apiPushTrench } from "@/services/ApiClient";
-import { readDataInIndexedDB } from "@/services/indexedDbManager";
+import {
+  readDataInIndexedDB,
+  storeDataInIndexedDB,
+} from "@/services/indexedDbManager";
 import { pushSurvey } from "@/services/pushSurveyService";
+import { useDataStore } from "@/stores/data";
 
 const archived = {
   IdentifierUUID: "A",
@@ -75,5 +79,95 @@ describe("pushSurvey and archived items", () => {
     expect(Notify.create).toHaveBeenCalledWith(
       expect.objectContaining({ message: expect.stringContaining("FK1") }),
     );
+  });
+});
+
+describe("pushSurveyService", () => {
+  describe("pushSurvey", () => {
+    let dataStore;
+    let item;
+
+    beforeEach(() => {
+      setActivePinia(createPinia());
+      vi.clearAllMocks();
+      readDataInIndexedDB.mockResolvedValue(null);
+      dataStore = useDataStore();
+      dataStore.checkedTrenchesData.T1 = [
+        { IdentifierUUID: "B", Title: "edited", Trench: "T1" },
+      ];
+      item = dataStore.checkedTrenchesData.T1[0];
+    });
+
+    describe("when the server saves the push", () => {
+      beforeEach(async () => {
+        apiPushTrench.mockResolvedValue({
+          data: { status: "pushed", version: "v2" },
+        });
+        await push(dataStore.checkedTrenchesData.T1);
+      });
+
+      it("should keep the store items edited by the item form", () => {
+        expect(dataStore.checkedTrenchesData.T1[0]).toBe(item);
+      });
+
+      it("should remember the pushed surveys as the last synced state", () => {
+        expect(storeDataInIndexedDB).toHaveBeenCalledWith({}, "T1", [
+          { IdentifierUUID: "B", Title: "edited", Trench: "T1" },
+        ]);
+      });
+
+      it("should tell that the changes are saved", () => {
+        expect(Notify.create).toHaveBeenCalledWith(
+          expect.objectContaining({ type: "positive" }),
+        );
+      });
+    });
+
+    describe("when an item changes while the push is prepared", () => {
+      it("should remember as synced exactly what it sent", async () => {
+        item.Extra = { value: "before" };
+        readDataInIndexedDB.mockImplementation(async () => {
+          item.Extra.value = "typed during the push";
+          return null;
+        });
+        apiPushTrench.mockResolvedValue({
+          data: { status: "pushed", version: "v2" },
+        });
+
+        await push(dataStore.checkedTrenchesData.T1);
+
+        expect(storeDataInIndexedDB.mock.calls[0][2][0].Extra).toEqual(
+          apiPushTrench.mock.calls[0][2][0].Extra,
+        );
+      });
+    });
+
+    describe("when the server receives no change", () => {
+      it("should warn that nothing was saved", async () => {
+        apiPushTrench.mockResolvedValue({
+          data: { status: "ok", version: "v1" },
+        });
+
+        await push(dataStore.checkedTrenchesData.T1);
+
+        expect(Notify.create).toHaveBeenCalledWith(
+          expect.objectContaining({ type: "warning" }),
+        );
+      });
+    });
+
+    describe("when the account cannot write to the trench", () => {
+      it("should tell that nothing was saved", async () => {
+        apiPushTrench.mockResolvedValue({
+          data: { status: "forbidden", version: "v1" },
+        });
+
+        await push(dataStore.checkedTrenchesData.T1);
+
+        expect(Notify.create).toHaveBeenCalledWith(
+          expect.objectContaining({ type: "negative" }),
+        );
+      });
+    });
   });
 });
