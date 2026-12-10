@@ -94,6 +94,14 @@ function lsLoadCheckedTrenchesVersion () {
     ? JSON.parse(localStorage.getItem("lsLocalTrenchesVersion"))
     : {};
 };
+// Stored only once the trench items are saved in IndexedDB: the next session
+// trusts the items of a trench whose stored version matches the server one.
+function lsStoreCheckedTrenchVersion({ trenchName, version }) {
+  localStorage.setItem(
+    "lsLocalTrenchesVersion",
+    JSON.stringify({ ...lsLoadCheckedTrenchesVersion(), [trenchName]: version }),
+  );
+}
 function lsStoreLang() {
   const { lang, currentProfile } = useAppStore();
   lsUpdateProfile(currentProfile, "lang", lang);
@@ -207,6 +215,7 @@ export {
   lsLoadServer,
   lsLoadProject,
   lsLoadCheckedTrenchesVersion,
+  lsStoreCheckedTrenchVersion,
   lsStoreLang,
   lsLoadLang,
   lsStoreCheckedFieldNames,

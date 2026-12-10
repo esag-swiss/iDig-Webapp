@@ -10,6 +10,7 @@ import {
   readDataInIndexedDB,
   storeDataInIndexedDB,
 } from "@/services/indexedDbManager";
+import { lsStoreCheckedTrenchVersion } from "@/services/localStorageManager";
 import i18n from "@/i18n";
 
 function removeTrenchProp(trenchData) {
@@ -167,13 +168,8 @@ export async function pushSurvey({
 
   if (resp.data.status === "pushed" || resp.data.status === "ok") {
     dataStore.checkedTrenchesVersion[trenchName] = resp.data.version;
-
-    localStorage.setItem(
-      "lsLocalTrenchesVersion",
-      JSON.stringify(dataStore.checkedTrenchesVersion),
-    );
-
     await rememberSyncedSurveys({ trenchName, syncedSurveys: sentSurveys });
+    lsStoreCheckedTrenchVersion({ trenchName, version: resp.data.version });
     await clearPendingAttachments(surveys);
     notifySyncStatus({ status: resp.data.status, trenchName });
   } else if (resp.data.status === "forbidden") {
