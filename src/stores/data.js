@@ -23,6 +23,7 @@ import {
   resolveRelatedItems,
 } from "@/services/relationResolver";
 import { normalizeText } from "@/services/helpers/textHelper";
+import { replaceObjectContent } from "@/services/helpers/objectHelper";
 import { runExpression } from "@/services/expertSearch";
 
 export const useDataStore = defineStore("data", {
@@ -484,6 +485,22 @@ export const useDataStore = defineStore("data", {
         trenchName,
         this.checkedTrenchesData[trenchName],
       );
+    },
+
+    // Updated in place: the item form may hold a reference to a trench item.
+    keepResolvedConflicts({ trenchName, items }) {
+      const trenchItems = this.checkedTrenchesData[trenchName];
+      items.forEach((resolved) => {
+        const item = { ...resolved, Trench: trenchName };
+        const stored = trenchItems.find(
+          ({ IdentifierUUID }) => IdentifierUUID === resolved.IdentifierUUID,
+        );
+        if (stored) {
+          replaceObjectContent({ target: stored, source: item });
+        } else {
+          trenchItems.push(item);
+        }
+      });
     },
 
     addTrenchNameToItems(items, trenchName) {

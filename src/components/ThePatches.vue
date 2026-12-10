@@ -82,6 +82,7 @@ import { Notify } from "quasar";
 import { useDataStore } from "@/stores/data";
 import { apiPushTrench } from "@/services/ApiClient";
 import { lsStoreCheckedTrenchVersion } from "@/services/localStorageManager";
+import { removeTrenchFromItems } from "@/services/helpers/trenchHelper";
 
 export default {
   name: "ThePatches",
@@ -160,18 +161,24 @@ export default {
   },
 
   async mounted() {
-    this.syncPatches.forEach((patche) => {
-      this.UUIDsWithSelectedOptions[patche.new.IdentifierUUID] = "merged";
-    });
+    this.selectMergedVersionForEachConflict();
     navigator.clipboard.writeText(JSON.stringify(this.syncPatches)); // Copy to clipboard for debugging
   },
 
   methods: {
     ...mapActions(useDataStore, [
       "setSyncPatches",
+      "setSyncNewVersion",
       "trenchtoSync",
       "UpdateSyncTrenchData",
+      "keepResolvedConflicts",
     ]),
+
+    selectMergedVersionForEachConflict() {
+      this.syncPatches.forEach((patche) => {
+        this.UUIDsWithSelectedOptions[patche.id] = "merged";
+      });
+    },
 
     compareObjectsThree(obj1, obj2, obj3) {
       const differences = {};
@@ -205,14 +212,14 @@ export default {
 
     async syncSurvey() {
       const head = this.syncNewVersion;
-      let surveys = [];
       const preferences = this.projectPreferencesBase64;
+      const resolvedItems = removeTrenchFromItems(this.finalVersionItems);
 
-      surveys = [
+      const surveys = [
         ...this.trenchtoSync(this.syncTrench).filter(
           (item) => !this.UUIDsSyncPatches.includes(item.IdentifierUUID),
         ),
-        ...this.finalVersionItems,
+        ...resolvedItems,
       ];
       let resp = await apiPushTrench(
         this.syncTrench,
@@ -236,7 +243,15 @@ export default {
         this.setSyncPatches("");
         this.$emit("clearTheItem");
       } else if (resp.data.status === "pull") {
+        // The resolved conflicts stay local until the server accepts them:
+        // the new conflicts are then merged on top of them.
+        this.keepResolvedConflicts({
+          trenchName: this.syncTrench,
+          items: resolvedItems,
+        });
+        this.setSyncNewVersion(resp.data.version);
         this.setSyncPatches(resp.data.updates);
+        this.selectMergedVersionForEachConflict();
         Notify.create({
           type: "warning",
           message: `There is a newer version on server`,

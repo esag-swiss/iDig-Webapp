@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   trenchCampaign,
   sortCampaignsNewestFirst,
+  removeTrenchFromItems,
 } from "@/services/helpers/trenchHelper";
 
 describe("trenchHelper", () => {
@@ -22,6 +23,20 @@ describe("trenchHelper", () => {
         "AMA23",
         "AMA22",
       ]);
+    });
+  });
+
+  describe("removeTrenchFromItems", () => {
+    it("should remove the trench name from each item", () => {
+      expect(
+        removeTrenchFromItems([{ IdentifierUUID: "A", Trench: "T1" }]),
+      ).toEqual([{ IdentifierUUID: "A" }]);
+    });
+
+    it("should leave the given items untouched", () => {
+      const items = [{ IdentifierUUID: "A", Trench: "T1" }];
+      removeTrenchFromItems(items);
+      expect(items[0].Trench).toBe("T1");
     });
   });
 });

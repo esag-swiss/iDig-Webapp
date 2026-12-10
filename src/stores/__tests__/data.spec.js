@@ -234,4 +234,40 @@ describe("data", () => {
       ]);
     });
   });
+
+  describe("keepResolvedConflicts", () => {
+    let storedItem;
+
+    beforeEach(() => {
+      storedItem = { IdentifierUUID: "A", Title: "local", Trench: "T1" };
+      dataStore.checkedTrenchesData.T1 = [storedItem];
+      dataStore.keepResolvedConflicts({
+        trenchName: "T1",
+        items: [
+          { IdentifierUUID: "A", Title: "merged" },
+          { IdentifierUUID: "N", Title: "created on the server" },
+        ],
+      });
+    });
+
+    it("should update the stored item in place", () => {
+      expect(storedItem).toEqual({
+        IdentifierUUID: "A",
+        Title: "merged",
+        Trench: "T1",
+      });
+    });
+
+    it("should add the items the trench does not have yet", () => {
+      expect(dataStore.checkedTrenchesData.T1[1]).toEqual({
+        IdentifierUUID: "N",
+        Title: "created on the server",
+        Trench: "T1",
+      });
+    });
+
+    it("should not save the unsynced items in the browser", () => {
+      expect(storeDataInIndexedDB).not.toHaveBeenCalled();
+    });
+  });
 });
