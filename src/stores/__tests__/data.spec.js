@@ -241,11 +241,19 @@ describe("data", () => {
     beforeEach(() => {
       storedItem = { IdentifierUUID: "A", Title: "local", Trench: "T1" };
       dataStore.checkedTrenchesData.T1 = [storedItem];
+      dataStore.checkedTrenchesData.T1.push({
+        IdentifierUUID: "D",
+        Trench: "T1",
+      });
       dataStore.keepResolvedConflicts({
         trenchName: "T1",
-        items: [
-          { IdentifierUUID: "A", Title: "merged" },
-          { IdentifierUUID: "N", Title: "created on the server" },
+        conflicts: [
+          { id: "A", item: { IdentifierUUID: "A", Title: "merged" } },
+          {
+            id: "N",
+            item: { IdentifierUUID: "N", Title: "created on the server" },
+          },
+          { id: "D", item: null },
         ],
       });
     });
@@ -264,6 +272,14 @@ describe("data", () => {
         Title: "created on the server",
         Trench: "T1",
       });
+    });
+
+    it("should remove the items resolved as deleted", () => {
+      expect(
+        dataStore.checkedTrenchesData.T1.map(
+          ({ IdentifierUUID }) => IdentifierUUID,
+        ),
+      ).toEqual(["A", "N"]);
     });
 
     it("should not save the unsynced items in the browser", () => {

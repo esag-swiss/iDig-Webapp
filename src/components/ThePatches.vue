@@ -36,19 +36,23 @@
     <div id="main" class="q-px-sm">
       <q-list separator class="q-px-sm">
         <q-item
-          v-for="item in finalVersionItems"
-          :key="item.IdentifierUUID"
+          v-for="conflict in resolvedConflicts"
+          :key="conflict.id"
           class="q-px-sm"
         >
           <q-item-section>
             <q-item-label
               ><strong
-                >{{ projectPreferencesTypesTranslation[item.Type] }}
-                {{ item.Identifier }}
+                >{{ projectPreferencesTypesTranslation[conflict.shown.Type] }}
+                {{ conflict.shown.Identifier }}
               </strong></q-item-label
             >
+            <q-item-label v-if="!conflict.item" class="q-pl-md">
+              deleted
+            </q-item-label>
             <q-item-label
-              v-for="key in keyModified[item.IdentifierUUID]"
+              v-for="key in keyModified[conflict.id]"
+              v-else
               :key="key"
               class="q-pl-md"
             >
@@ -58,12 +62,12 @@
                 }}:</strong
               >
 
-              {{ item[key] }}
+              {{ conflict.item[key] }}
             </q-item-label>
           </q-item-section>
           <q-item-section side class="q-px-sm">
             <q-option-group
-              v-model="UUIDsWithSelectedOptions[item.IdentifierUUID]"
+              v-model="UUIDsWithSelectedOptions[conflict.id]"
               :options="versionOptions"
               inline
               dense
@@ -83,6 +87,7 @@ import { useDataStore } from "@/stores/data";
 import { apiPushTrench } from "@/services/ApiClient";
 import { lsStoreCheckedTrenchVersion } from "@/services/localStorageManager";
 import { removeTrenchFromItems } from "@/services/helpers/trenchHelper";
+import { changedFields, resolveConflict } from "@/services/syncConflicts";
 
 export default {
   name: "ThePatches",
@@ -131,32 +136,30 @@ export default {
     keyModified() {
       const result = {};
       this.totalPatches.forEach((patche) => {
-        result[patche.id] = Object.keys(
-          this.compareObjectsThree(patche.old, patche.new, patche.local || {}),
-        );
+        result[patche.id] = changedFields({
+          old: patche.old,
+          server: patche.new,
+          local: patche.local,
+        });
       });
       return result;
     },
 
-    finalVersionItems() {
-      let results = [];
-      this.totalPatches.forEach((patche) => {
-        const uuid = patche.new.IdentifierUUID;
+    resolvedConflicts() {
+      return this.totalPatches.map((patche) => ({
+        id: patche.id,
+        item: resolveConflict({
+          patch: patche,
+          choice: this.UUIDsWithSelectedOptions[patche.id],
+        }),
+        shown: patche.new ?? patche.local ?? patche.old,
+      }));
+    },
 
-        const choice = this.UUIDsWithSelectedOptions[uuid];
-        if (choice === "server") {
-          results.push(patche.new);
-        } else if (choice === "local") {
-          results.push(patche.local);
-        } else if (choice === "merged") {
-          results.push(
-            this.mergeVersions(patche.old, patche.new, patche.local),
-          );
-        } else {
-          results.push(patche.new);
-        }
-      });
-      return results;
+    finalVersionItems() {
+      return this.resolvedConflicts
+        .map(({ item }) => item)
+        .filter((item) => item);
     },
   },
 
@@ -180,39 +183,10 @@ export default {
       });
     },
 
-    compareObjectsThree(obj1, obj2, obj3) {
-      const differences = {};
-      const allKeys = new Set([
-        ...Object.keys(obj1 || {}),
-        ...Object.keys(obj2 || {}),
-        ...Object.keys(obj3 || {}),
-      ]);
-      allKeys.delete("Trench");
-      allKeys.forEach((key) => {
-        if (!(obj1[key] === obj2[key] && obj2[key] === obj3[key])) {
-          differences[key] = {
-            old: obj1[key],
-            server: obj2[key],
-            local: obj3[key],
-          };
-        }
-      });
-      return differences;
-    },
-
-    mergeVersions(oldObj, serverObj, localObj) {
-      const merged = { ...serverObj };
-      Object.keys(localObj).forEach((key) => {
-        if (oldObj[key] !== localObj[key]) {
-          merged[key] = localObj[key];
-        }
-      });
-      return merged;
-    },
-
     async syncSurvey() {
       const head = this.syncNewVersion;
       const preferences = this.projectPreferencesBase64;
+      const resolvedConflicts = this.resolvedConflicts;
       const resolvedItems = removeTrenchFromItems(this.finalVersionItems);
 
       const surveys = [
@@ -247,7 +221,7 @@ export default {
         // the new conflicts are then merged on top of them.
         this.keepResolvedConflicts({
           trenchName: this.syncTrench,
-          items: resolvedItems,
+          conflicts: resolvedConflicts,
         });
         this.setSyncNewVersion(resp.data.version);
         this.setSyncPatches(resp.data.updates);

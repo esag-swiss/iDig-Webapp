@@ -488,17 +488,24 @@ export const useDataStore = defineStore("data", {
     },
 
     // Updated in place: the item form may hold a reference to a trench item.
-    keepResolvedConflicts({ trenchName, items }) {
+    // A conflict resolved without item is an item deleted.
+    keepResolvedConflicts({ trenchName, conflicts }) {
       const trenchItems = this.checkedTrenchesData[trenchName];
-      items.forEach((resolved) => {
-        const item = { ...resolved, Trench: trenchName };
-        const stored = trenchItems.find(
-          ({ IdentifierUUID }) => IdentifierUUID === resolved.IdentifierUUID,
+      conflicts.forEach(({ id, item }) => {
+        const storedIndex = trenchItems.findIndex(
+          ({ IdentifierUUID }) => IdentifierUUID === id,
         );
-        if (stored) {
-          replaceObjectContent({ target: stored, source: item });
+        if (!item) {
+          if (storedIndex !== -1) {
+            trenchItems.splice(storedIndex, 1);
+          }
+        } else if (storedIndex !== -1) {
+          replaceObjectContent({
+            target: trenchItems[storedIndex],
+            source: { ...item, Trench: trenchName },
+          });
         } else {
-          trenchItems.push(item);
+          trenchItems.push({ ...item, Trench: trenchName });
         }
       });
     },
