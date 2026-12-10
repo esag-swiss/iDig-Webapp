@@ -81,6 +81,7 @@ import { mapState, mapActions } from "pinia";
 import { Notify } from "quasar";
 import { useDataStore } from "@/stores/data";
 import { apiPushTrench } from "@/services/ApiClient";
+import { lsStoreCheckedTrenchVersion } from "@/services/localStorageManager";
 
 export default {
   name: "ThePatches",
@@ -222,13 +223,11 @@ export default {
 
       if (resp.data.status === "pushed" || resp.data.status === "ok") {
         this.checkedTrenchesVersion[this.syncTrench] = resp.data.version;
-        // Update localStorage
-        localStorage.setItem(
-          "lsLocalTrenchesVersion",
-          JSON.stringify(this.checkedTrenchesVersion),
-        );
-
-        this.UpdateSyncTrenchData(this.syncTrench, surveys);
+        await this.UpdateSyncTrenchData(this.syncTrench, surveys);
+        lsStoreCheckedTrenchVersion({
+          trenchName: this.syncTrench,
+          version: resp.data.version,
+        });
 
         Notify.create({
           type: "positive",
