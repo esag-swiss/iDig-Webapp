@@ -223,6 +223,111 @@ describe("ThePatches", () => {
       });
     });
 
+    describe.each(["server", "local", "merged"])(
+      "when the %s version is sent",
+      (choice) => {
+        it("should not send the trench name", async () => {
+          apiPushTrench.mockResolvedValue({ data: { status: "ok" } });
+          wrapper.vm.UUIDsWithSelectedOptions.A = choice;
+
+          await sync();
+
+          expect(sentSurveys().filter((survey) => "Trench" in survey)).toEqual(
+            [],
+          );
+        });
+      },
+    );
+
+    describe("when someone else syncs the trench during the merge", () => {
+      const changedBySomeoneElse = {
+        id: "B",
+        old: { IdentifierUUID: "B", Title: "untouched" },
+        new: { IdentifierUUID: "B", Title: "changed by someone else" },
+      };
+
+      function serverAtVersion3({ updates }) {
+        apiPushTrench.mockImplementation(async (trenchName, head) =>
+          head === "v3"
+            ? { data: { status: "pushed", version: "v4" } }
+            : { data: { status: "pull", version: "v3", updates } },
+        );
+      }
+
+      function secondPushSurveys() {
+        return apiPushTrench.mock.calls[1][2];
+      }
+
+      describe("when the other person changed another item", () => {
+        beforeEach(async () => {
+          serverAtVersion3({ updates: [changedBySomeoneElse] });
+          await sync();
+          await sync();
+        });
+
+        it("should push again against the latest server version", () => {
+          expect(apiPushTrench.mock.calls[1][1]).toBe("v3");
+        });
+
+        it("should keep the merge already done", () => {
+          expect(secondPushSurveys()).toContainEqual(
+            expect.objectContaining({
+              IdentifierUUID: "A",
+              Note: "server note",
+              Title: "local title",
+            }),
+          );
+        });
+
+        it("should send the change of the other person", () => {
+          expect(secondPushSurveys()).toContainEqual(
+            expect.objectContaining({
+              IdentifierUUID: "B",
+              Title: "changed by someone else",
+            }),
+          );
+        });
+
+        it("should close the conflicts once the server saves the push", () => {
+          expect(dataStore.syncPatches).toBe("");
+        });
+
+        it("should record the version saved by the server", () => {
+          expect(lsLoadCheckedTrenchesVersion().T1).toBe("v4");
+        });
+      });
+
+      describe("when the other person changed the merged item again", () => {
+        beforeEach(async () => {
+          serverAtVersion3({
+            updates: [
+              {
+                id: "A",
+                old: conflict.new,
+                new: {
+                  IdentifierUUID: "A",
+                  Title: "before",
+                  Note: "third note",
+                },
+              },
+            ],
+          });
+          await sync();
+          await sync();
+        });
+
+        it("should merge the new change with the merge already done", () => {
+          expect(secondPushSurveys()).toContainEqual(
+            expect.objectContaining({
+              IdentifierUUID: "A",
+              Note: "third note",
+              Title: "local title",
+            }),
+          );
+        });
+      });
+    });
+
     describe("when the server has an even newer version", () => {
       const updates = [{ id: "A" }];
 
