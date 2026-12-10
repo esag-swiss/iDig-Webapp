@@ -26,7 +26,7 @@ const conflict = {
   new: { IdentifierUUID: "A", Title: "before", Note: "server note" },
 };
 
-function mountComponent({ syncPatches = [conflict] } = {}) {
+function mountComponent({ syncPatches = [conflict], renderList = false } = {}) {
   const pinia = createPinia();
   setActivePinia(pinia);
   const dataStore = useDataStore(pinia);
@@ -47,7 +47,7 @@ function mountComponent({ syncPatches = [conflict] } = {}) {
         "q-item": true,
         "q-item-label": true,
         "q-item-section": true,
-        "q-list": true,
+        "q-list": renderList ? { template: "<div><slot /></div>" } : true,
         "q-option-group": true,
         "q-tooltip": true,
       },
@@ -297,6 +297,11 @@ describe("ThePatches", () => {
       });
 
       it("should keep the item in the conflicts so the choice can be changed", () => {
+        ({ wrapper } = mountComponent({
+          syncPatches: [deletedOnServer],
+          renderList: true,
+        }));
+
         expect(wrapper.findAll("q-item-stub")).toHaveLength(1);
       });
 
