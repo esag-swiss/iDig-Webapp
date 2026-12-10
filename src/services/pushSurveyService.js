@@ -11,21 +11,14 @@ import {
   storeDataInIndexedDB,
 } from "@/services/indexedDbManager";
 import { lsStoreCheckedTrenchVersion } from "@/services/localStorageManager";
+import { removeTrenchFromItems } from "@/services/helpers/trenchHelper";
 import i18n from "@/i18n";
-
-function removeTrenchProp(trenchData) {
-  return trenchData.map((obj) => {
-    const newObj = { ...obj };
-    delete newObj.Trench;
-    return newObj;
-  });
-}
 
 // Last synced state of the trench, as cached in IndexedDB.
 async function lastSyncedSurveys(trenchName) {
   const db = await openDB();
   const stored = await readDataInIndexedDB(db, trenchName);
-  return stored ? removeTrenchProp(JSON.parse(stored)) : [];
+  return stored ? removeTrenchFromItems(JSON.parse(stored)) : [];
 }
 
 function notifyArchivedItemsModified(items) {
@@ -114,7 +107,7 @@ export async function pushSurvey({
 }) {
   const dataStore = useDataStore();
   const sentSurveys = copySurveys(trenchSurvey);
-  let surveys = removeTrenchProp(sentSurveys);
+  let surveys = removeTrenchFromItems(sentSurveys);
 
   const modifiedArchived = findModifiedArchivedItems(
     await lastSyncedSurveys(trenchName),

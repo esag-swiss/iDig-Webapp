@@ -234,4 +234,56 @@ describe("data", () => {
       ]);
     });
   });
+
+  describe("keepResolvedConflicts", () => {
+    let storedItem;
+
+    beforeEach(() => {
+      storedItem = { IdentifierUUID: "A", Title: "local", Trench: "T1" };
+      dataStore.checkedTrenchesData.T1 = [storedItem];
+      dataStore.checkedTrenchesData.T1.push({
+        IdentifierUUID: "D",
+        Trench: "T1",
+      });
+      dataStore.keepResolvedConflicts({
+        trenchName: "T1",
+        conflicts: [
+          { id: "A", item: { IdentifierUUID: "A", Title: "merged" } },
+          {
+            id: "N",
+            item: { IdentifierUUID: "N", Title: "created on the server" },
+          },
+          { id: "D", item: null },
+        ],
+      });
+    });
+
+    it("should update the stored item in place", () => {
+      expect(storedItem).toEqual({
+        IdentifierUUID: "A",
+        Title: "merged",
+        Trench: "T1",
+      });
+    });
+
+    it("should add the items the trench does not have yet", () => {
+      expect(dataStore.checkedTrenchesData.T1[1]).toEqual({
+        IdentifierUUID: "N",
+        Title: "created on the server",
+        Trench: "T1",
+      });
+    });
+
+    it("should remove the items resolved as deleted", () => {
+      expect(
+        dataStore.checkedTrenchesData.T1.map(
+          ({ IdentifierUUID }) => IdentifierUUID,
+        ),
+      ).toEqual(["A", "N"]);
+    });
+
+    it("should not save the unsynced items in the browser", () => {
+      expect(storeDataInIndexedDB).not.toHaveBeenCalled();
+    });
+  });
 });
