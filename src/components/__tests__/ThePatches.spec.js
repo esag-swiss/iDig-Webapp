@@ -26,7 +26,7 @@ const conflict = {
   new: { IdentifierUUID: "A", Title: "before", Note: "server note" },
 };
 
-function mountComponent() {
+function mountComponent({ syncPatches = [conflict] } = {}) {
   const pinia = createPinia();
   setActivePinia(pinia);
   const dataStore = useDataStore(pinia);
@@ -38,7 +38,7 @@ function mountComponent() {
     { IdentifierUUID: "A", Title: "local title", Note: "before", Trench: "T1" },
     { IdentifierUUID: "B", Title: "untouched", Trench: "T1" },
   ];
-  dataStore.syncPatches = [conflict];
+  dataStore.syncPatches = syncPatches;
   const wrapper = mount(ThePatches, {
     global: {
       plugins: [pinia],
@@ -55,6 +55,11 @@ function mountComponent() {
   });
   return { dataStore, wrapper };
 }
+
+const localItemsWithoutTrench = [
+  { IdentifierUUID: "A", Title: "local title", Note: "before" },
+  { IdentifierUUID: "B", Title: "untouched" },
+];
 
 function sentSurveys() {
   return apiPushTrench.mock.calls[0][2];
@@ -238,6 +243,151 @@ describe("ThePatches", () => {
         });
       },
     );
+
+    describe("when an item was created on the server", () => {
+      const createdOnServer = {
+        id: "N",
+        old: null,
+        new: { IdentifierUUID: "N", Title: "created on the server" },
+      };
+
+      beforeEach(() => {
+        ({ dataStore, wrapper } = mountComponent({
+          syncPatches: [createdOnServer],
+        }));
+        apiPushTrench.mockResolvedValue({ data: { status: "ok" } });
+      });
+
+      it.each(["server", "merged"])(
+        "should send the server item when the %s version is chosen",
+        async (choice) => {
+          wrapper.vm.UUIDsWithSelectedOptions.N = choice;
+
+          await sync();
+
+          expect(sentSurveys()).toContainEqual(createdOnServer.new);
+        },
+      );
+
+      it("should not send the item when the local version is chosen", async () => {
+        wrapper.vm.UUIDsWithSelectedOptions.N = "local";
+
+        await sync();
+
+        expect(sentSurveys()).toEqual(localItemsWithoutTrench);
+      });
+    });
+
+    describe("when an item was deleted on the server", () => {
+      const deletedOnServer = {
+        id: "B",
+        old: { IdentifierUUID: "B", Title: "untouched" },
+        new: null,
+      };
+
+      function sentItemB() {
+        return sentSurveys().filter((survey) => survey?.IdentifierUUID === "B");
+      }
+
+      beforeEach(() => {
+        ({ dataStore, wrapper } = mountComponent({
+          syncPatches: [deletedOnServer],
+        }));
+        apiPushTrench.mockResolvedValue({ data: { status: "ok" } });
+      });
+
+      it("should keep the item in the conflicts so the choice can be changed", () => {
+        expect(wrapper.findAll("q-item-stub")).toHaveLength(1);
+      });
+
+      it.each(["server", "merged"])(
+        "should not send the item when the %s version is chosen",
+        async (choice) => {
+          wrapper.vm.UUIDsWithSelectedOptions.B = choice;
+
+          await sync();
+
+          expect(sentItemB()).toEqual([]);
+        },
+      );
+
+      it("should send the local item when the local version is chosen", async () => {
+        wrapper.vm.UUIDsWithSelectedOptions.B = "local";
+
+        await sync();
+
+        expect(sentItemB()).toEqual([
+          { IdentifierUUID: "B", Title: "untouched" },
+        ]);
+      });
+
+      it("should not send the item again after a pull during the merge", async () => {
+        apiPushTrench.mockImplementation(async (trenchName, head) =>
+          head === "v3"
+            ? { data: { status: "pushed", version: "v4" } }
+            : { data: { status: "pull", version: "v3", updates: [] } },
+        );
+
+        await sync();
+        await sync();
+
+        expect(
+          apiPushTrench.mock.calls[1][2].filter(
+            (survey) => survey?.IdentifierUUID === "B",
+          ),
+        ).toEqual([]);
+      });
+    });
+
+    describe("when an item changed locally was deleted on the server", () => {
+      it("should keep the local item when the merged version is chosen", async () => {
+        ({ dataStore, wrapper } = mountComponent({
+          syncPatches: [{ id: "A", old: conflict.old, new: null }],
+        }));
+        apiPushTrench.mockResolvedValue({ data: { status: "ok" } });
+
+        await sync();
+
+        expect(sentSurveys()).toContainEqual({
+          IdentifierUUID: "A",
+          Title: "local title",
+          Note: "before",
+        });
+      });
+    });
+
+    describe("when an item deleted locally was changed on the server", () => {
+      const changedOnServer = {
+        id: "C",
+        old: { IdentifierUUID: "C", Title: "before" },
+        new: { IdentifierUUID: "C", Title: "changed on the server" },
+      };
+
+      function sentItemC() {
+        return sentSurveys().filter((survey) => survey?.IdentifierUUID === "C");
+      }
+
+      beforeEach(() => {
+        ({ dataStore, wrapper } = mountComponent({
+          syncPatches: [changedOnServer],
+        }));
+        apiPushTrench.mockResolvedValue({ data: { status: "ok" } });
+      });
+
+      it("should send the server item when the merged version is chosen", async () => {
+        await sync();
+
+        expect(sentItemC()).toEqual([changedOnServer.new]);
+      });
+
+      it("should not send the item when the local version is chosen", async () => {
+        wrapper.vm.UUIDsWithSelectedOptions.C = "local";
+
+        await sync();
+
+        expect(sentSurveys()).toEqual(localItemsWithoutTrench);
+      });
+    });
 
     describe("when someone else syncs the trench during the merge", () => {
       const changedBySomeoneElse = {
