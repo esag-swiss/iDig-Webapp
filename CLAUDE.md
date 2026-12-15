@@ -67,6 +67,7 @@ describe("numberHelper", () => {
 - Tests sharing a context are grouped in a `describe("when ...")` with the setup in `beforeEach`.
 - Mocks are a sign that the logic should be split out: test the pure function instead. API calls in view tests are the exception.
 - Component tests only for views and small reusable base components.
+- Component tests select elements in the HTML with a `data-test` attribute (`wrapper.find('[data-test="patches-upload"]')`), never with a CSS class, a tag, a role, an icon name or a Quasar class: the markup and the styles can change without breaking the tests. Add the attribute to the component when it is missing; for a list, select the elements by `data-test` then filter them by their text.
 
 ## Workflow
 

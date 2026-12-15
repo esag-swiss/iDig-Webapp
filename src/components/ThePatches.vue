@@ -25,6 +25,7 @@
           round
           color="secondary"
           class="q-my-sm"
+          data-test="patches-upload"
           icon="cloud_upload"
           :size="'sm'"
           @click="syncSurvey()"
@@ -39,6 +40,7 @@
           v-for="item in finalVersionItems"
           :key="item.IdentifierUUID"
           class="q-px-sm"
+          data-test="patches-conflict"
         >
           <q-item-section>
             <q-item-label
@@ -68,7 +70,11 @@
               inline
               dense
               borderless
-            />
+            >
+              <template #label="option">
+                <span data-test="patches-version">{{ option.label }}</span>
+              </template>
+            </q-option-group>
           </q-item-section>
         </q-item>
       </q-list>
@@ -81,6 +87,7 @@ import { mapState, mapActions } from "pinia";
 import { Notify } from "quasar";
 import { useDataStore } from "@/stores/data";
 import { apiPushTrench } from "@/services/ApiClient";
+import { lsStoreCheckedTrenchVersion } from "@/services/localStorageManager";
 
 export default {
   name: "ThePatches",
@@ -222,13 +229,11 @@ export default {
 
       if (resp.data.status === "pushed" || resp.data.status === "ok") {
         this.checkedTrenchesVersion[this.syncTrench] = resp.data.version;
-        // Update localStorage
-        localStorage.setItem(
-          "lsLocalTrenchesVersion",
-          JSON.stringify(this.checkedTrenchesVersion),
-        );
-
-        this.UpdateSyncTrenchData(this.syncTrench, surveys);
+        await this.UpdateSyncTrenchData(this.syncTrench, surveys);
+        lsStoreCheckedTrenchVersion({
+          trenchName: this.syncTrench,
+          version: resp.data.version,
+        });
 
         Notify.create({
           type: "positive",

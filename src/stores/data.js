@@ -9,6 +9,7 @@ import { useAppStore } from "@/stores/app";
 import { Notify } from "quasar";
 import {
   lsLoadCheckedTrenchesVersion,
+  lsStoreCheckedTrenchVersion,
   lsStoreProjectsPreferencesBase64,
 } from "@/services/localStorageManager";
 import {
@@ -452,19 +453,16 @@ export const useDataStore = defineStore("data", {
             );
           }
 
-          // Update localStorage
-          localStorage.setItem(
-            "lsLocalTrenchesVersion",
-            JSON.stringify(this.checkedTrenchesVersion),
-          );
-
-          // Update IndexedDB
           const db = await openDB();
           await storeDataInIndexedDB(
             db,
             trenchName,
             this.checkedTrenchesData[trenchName],
           );
+          lsStoreCheckedTrenchVersion({
+            trenchName,
+            version: response.data.version,
+          });
         } catch (error) {
           console.error(
             `Error fetching data for trench ${trenchName}: ${error}`,
