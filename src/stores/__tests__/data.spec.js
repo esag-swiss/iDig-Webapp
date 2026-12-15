@@ -23,6 +23,7 @@ import {
 import { lsLoadCheckedTrenchesVersion } from "@/services/localStorageManager";
 import { useDataStore } from "@/stores/data";
 import { itemBuilder } from "@/tests/builders/itemBuilder";
+import { resolvedConflictBuilder } from "@/tests/builders/resolvedConflictBuilder";
 import { surveyAnswerBuilder } from "@/tests/builders/surveyAnswerBuilder";
 import { trenchVersionAnswerBuilder } from "@/tests/builders/trenchVersionAnswerBuilder";
 
@@ -244,6 +245,64 @@ describe("data", () => {
       expect(storeDataInIndexedDB).toHaveBeenCalledWith({}, "T1", [
         itemInTrench,
       ]);
+    });
+  });
+
+  describe("keepResolvedConflicts", () => {
+    let storedItem;
+
+    beforeEach(() => {
+      storedItem = itemBuilder().withTitle("local").withTrench("T1").build();
+      dataStore.checkedTrenchesData.T1 = [storedItem];
+      dataStore.checkedTrenchesData.T1.push(
+        itemBuilder().withIdentifierUUID("D").withTrench("T1").build(),
+      );
+      dataStore.keepResolvedConflicts({
+        trenchName: "T1",
+        conflicts: [
+          resolvedConflictBuilder()
+            .withItem(itemBuilder().withTitle("merged").build())
+            .build(),
+          resolvedConflictBuilder()
+            .withId("N")
+            .withItem(
+              itemBuilder()
+                .withIdentifierUUID("N")
+                .withTitle("created on the server")
+                .build(),
+            )
+            .build(),
+          resolvedConflictBuilder().withId("D").withItem(null).build(),
+        ],
+      });
+    });
+
+    it("should update the stored item in place", () => {
+      expect(storedItem).toEqual(
+        itemBuilder().withTitle("merged").withTrench("T1").build(),
+      );
+    });
+
+    it("should add the items the trench does not have yet", () => {
+      expect(dataStore.checkedTrenchesData.T1[1]).toEqual(
+        itemBuilder()
+          .withIdentifierUUID("N")
+          .withTitle("created on the server")
+          .withTrench("T1")
+          .build(),
+      );
+    });
+
+    it("should remove the items resolved as deleted", () => {
+      expect(
+        dataStore.checkedTrenchesData.T1.map(
+          ({ IdentifierUUID }) => IdentifierUUID,
+        ),
+      ).toEqual(["A", "N"]);
+    });
+
+    it("should not save the unsynced items in the browser", () => {
+      expect(storeDataInIndexedDB).not.toHaveBeenCalled();
     });
   });
 });
