@@ -8,4 +8,8 @@ function sortCampaignsNewestFirst(campaigns) {
   return [...campaigns].sort().reverse();
 }
 
-export { trenchCampaign, sortCampaignsNewestFirst };
+function itemsOfTrenches(trenchesData) {
+  return Object.values(trenchesData).flat().filter(Boolean);
+}
+
+export { trenchCampaign, sortCampaignsNewestFirst, itemsOfTrenches };
