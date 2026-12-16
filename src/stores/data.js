@@ -22,6 +22,7 @@ import {
   resolveRelatedItems,
 } from "@/services/relationResolver";
 import { normalizeText } from "@/services/helpers/textHelper";
+import { itemsOfTrenches } from "@/services/helpers/trenchHelper";
 import { runExpression } from "@/services/expertSearch";
 
 export const useDataStore = defineStore("data", {
@@ -147,7 +148,7 @@ export const useDataStore = defineStore("data", {
     },
 
     checkedTrenchesItems(state) {
-      return [].concat(...Object.values(state.checkedTrenchesData));
+      return itemsOfTrenches(state.checkedTrenchesData);
     },
 
     uuidIndexByTrench(state) {
