@@ -36,7 +36,7 @@ const conflict = patchBuilder()
 const okAnswer = pushAnswerBuilder().withStatus("ok").withoutVersion();
 const clearTheItem = vi.fn();
 
-function mountComponent({ onError } = {}) {
+function mountComponent({ syncPatches = [conflict], onError } = {}) {
   const pinia = createPinia();
   setActivePinia(pinia);
   const dataStore = useDataStore(pinia);
@@ -48,7 +48,7 @@ function mountComponent({ onError } = {}) {
     localItemA.withTrench("T1").build(),
     itemB.withTrench("T1").build(),
   ];
-  dataStore.syncPatches = [conflict];
+  dataStore.syncPatches = syncPatches;
   // Mounted like in TheTable, which removes ThePatches once the conflicts are closed.
   const wrapper = mount(
     {
@@ -71,6 +71,8 @@ function mountComponent({ onError } = {}) {
   );
   return { dataStore, wrapper };
 }
+
+const localItemsWithoutTrench = [localItemA.build(), itemB.build()];
 
 function sentSurveys() {
   return apiPushTrench.mock.calls[0][2];
@@ -136,7 +138,7 @@ describe("ThePatches", () => {
 
       it("should send the item with both the local and the server changes", () => {
         expect(sentSurveys()).toContainEqual(
-          expect.objectContaining(localItemA.withNote("server note").build()),
+          localItemA.withNote("server note").build(),
         );
       });
     });
@@ -159,9 +161,7 @@ describe("ThePatches", () => {
 
         await sync();
 
-        expect(sentSurveys()).toContainEqual(
-          expect.objectContaining(localItemA.build()),
-        );
+        expect(sentSurveys()).toContainEqual(localItemA.build());
       });
     });
 
@@ -242,6 +242,252 @@ describe("ThePatches", () => {
         await sync();
 
         expect(lsLoadCheckedTrenchesVersion().T1).toBe("v1");
+      });
+    });
+
+    describe.each(["Server", "Local", "Merged"])(
+      "when the %s version is sent",
+      (choice) => {
+        it("should not send the trench name", async () => {
+          apiPushTrench.mockResolvedValue(okAnswer.build());
+          await chooseVersion({ identifier: "SU-1", version: choice });
+
+          await sync();
+
+          expect(sentSurveys().filter((survey) => "Trench" in survey)).toEqual(
+            [],
+          );
+        });
+      },
+    );
+
+    describe("when an item was created on the server", () => {
+      const createdOnServer = patchBuilder()
+        .withId("N")
+        .withNew(
+          itemBuilder()
+            .withIdentifierUUID("N")
+            .withIdentifier("SU-3")
+            .withTitle("created on the server")
+            .build(),
+        )
+        .build();
+
+      beforeEach(() => {
+        ({ dataStore, wrapper } = mountComponent({
+          syncPatches: [createdOnServer],
+        }));
+        apiPushTrench.mockResolvedValue(okAnswer.build());
+      });
+
+      it.each(["Server", "Merged"])(
+        "should send the server item when the %s version is chosen",
+        async (choice) => {
+          await chooseVersion({ identifier: "SU-3", version: choice });
+
+          await sync();
+
+          expect(sentSurveys()).toContainEqual(createdOnServer.new);
+        },
+      );
+
+      it("should not send the item when the local version is chosen", async () => {
+        await chooseVersion({ identifier: "SU-3", version: "Local" });
+
+        await sync();
+
+        expect(sentSurveys()).toEqual(localItemsWithoutTrench);
+      });
+    });
+
+    describe("when an item was deleted on the server", () => {
+      const deletedOnServer = patchBuilder()
+        .withId("B")
+        .withOld(itemB.build())
+        .withNew(null)
+        .build();
+
+      function sentItemB() {
+        return sentSurveys().filter((survey) => survey?.IdentifierUUID === "B");
+      }
+
+      beforeEach(() => {
+        ({ dataStore, wrapper } = mountComponent({
+          syncPatches: [deletedOnServer],
+        }));
+        apiPushTrench.mockResolvedValue(okAnswer.build());
+      });
+
+      it("should keep the item in the conflicts so the choice can be changed", () => {
+        expect(
+          conflictItem("SU-2").findAll('[data-test="patches-version"]'),
+        ).toHaveLength(3);
+      });
+
+      it.each(["Server", "Merged"])(
+        "should not send the item when the %s version is chosen",
+        async (choice) => {
+          await chooseVersion({ identifier: "SU-2", version: choice });
+
+          await sync();
+
+          expect(sentItemB()).toEqual([]);
+        },
+      );
+
+      it("should send the local item when the local version is chosen", async () => {
+        await chooseVersion({ identifier: "SU-2", version: "Local" });
+
+        await sync();
+
+        expect(sentItemB()).toEqual([itemB.build()]);
+      });
+
+      it("should not send the item again after a pull during the merge", async () => {
+        apiPushTrench.mockImplementation(async (trenchName, head) =>
+          head === "v3"
+            ? pushAnswerBuilder().withVersion("v4").build()
+            : pushAnswerBuilder()
+                .withStatus("pull")
+                .withVersion("v3")
+                .withUpdates([])
+                .build(),
+        );
+
+        await sync();
+        await sync();
+
+        expect(
+          apiPushTrench.mock.calls[1][2].filter(
+            (survey) => survey?.IdentifierUUID === "B",
+          ),
+        ).toEqual([]);
+      });
+    });
+
+    describe("when an item changed locally was deleted on the server", () => {
+      it("should keep the local item when the merged version is chosen", async () => {
+        ({ dataStore, wrapper } = mountComponent({
+          syncPatches: [
+            patchBuilder().withOld(conflict.old).withNew(null).build(),
+          ],
+        }));
+        apiPushTrench.mockResolvedValue(okAnswer.build());
+
+        await sync();
+
+        expect(sentSurveys()).toContainEqual(localItemA.build());
+      });
+    });
+
+    describe("when an item deleted locally was changed on the server", () => {
+      const itemC = itemBuilder()
+        .withIdentifierUUID("C")
+        .withIdentifier("SU-4");
+      const changedOnServer = patchBuilder()
+        .withId("C")
+        .withOld(itemC.build())
+        .withNew(itemC.withTitle("changed on the server").build())
+        .build();
+
+      function sentItemC() {
+        return sentSurveys().filter((survey) => survey?.IdentifierUUID === "C");
+      }
+
+      beforeEach(() => {
+        ({ dataStore, wrapper } = mountComponent({
+          syncPatches: [changedOnServer],
+        }));
+        apiPushTrench.mockResolvedValue(okAnswer.build());
+      });
+
+      it("should send the server item when the merged version is chosen", async () => {
+        await sync();
+
+        expect(sentItemC()).toEqual([changedOnServer.new]);
+      });
+
+      it("should not send the item when the local version is chosen", async () => {
+        await chooseVersion({ identifier: "SU-4", version: "Local" });
+
+        await sync();
+
+        expect(sentSurveys()).toEqual(localItemsWithoutTrench);
+      });
+    });
+
+    describe("when someone else syncs the trench during the merge", () => {
+      const changedBySomeoneElse = patchBuilder()
+        .withId("B")
+        .withOld(itemB.build())
+        .withNew(itemB.withTitle("changed by someone else").build())
+        .build();
+
+      function serverAtVersion3({ updates }) {
+        apiPushTrench.mockImplementation(async (trenchName, head) =>
+          head === "v3"
+            ? pushAnswerBuilder().withVersion("v4").build()
+            : pushAnswerBuilder()
+                .withStatus("pull")
+                .withVersion("v3")
+                .withUpdates(updates)
+                .build(),
+        );
+      }
+
+      function secondPushSurveys() {
+        return apiPushTrench.mock.calls[1][2];
+      }
+
+      describe("when the other person changed another item", () => {
+        beforeEach(async () => {
+          serverAtVersion3({ updates: [changedBySomeoneElse] });
+          await sync();
+          await sync();
+        });
+
+        it("should push again against the latest server version", () => {
+          expect(apiPushTrench.mock.calls[1][1]).toBe("v3");
+        });
+
+        it("should keep the merge already done", () => {
+          expect(secondPushSurveys()).toContainEqual(
+            localItemA.withNote("server note").build(),
+          );
+        });
+
+        it("should send the change of the other person", () => {
+          expect(secondPushSurveys()).toContainEqual(changedBySomeoneElse.new);
+        });
+
+        it("should close the conflicts once the server saves the push", () => {
+          expect(dataStore.syncPatches).toBe("");
+        });
+
+        it("should record the version saved by the server", () => {
+          expect(lsLoadCheckedTrenchesVersion().T1).toBe("v4");
+        });
+      });
+
+      describe("when the other person changed the merged item again", () => {
+        beforeEach(async () => {
+          serverAtVersion3({
+            updates: [
+              patchBuilder()
+                .withOld(conflict.new)
+                .withNew(itemA.withNote("third note").build())
+                .build(),
+            ],
+          });
+          await sync();
+          await sync();
+        });
+
+        it("should merge the new change with the merge already done", () => {
+          expect(secondPushSurveys()).toContainEqual(
+            localItemA.withNote("third note").build(),
+          );
+        });
       });
     });
 
