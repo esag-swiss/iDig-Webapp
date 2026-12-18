@@ -9,6 +9,7 @@ import { useAppStore } from "@/stores/app";
 import { Notify } from "quasar";
 import {
   lsLoadCheckedTrenchesVersion,
+  lsStoreCheckedTrenchVersion,
   lsStoreProjectsPreferencesBase64,
 } from "@/services/localStorageManager";
 import {
@@ -22,6 +23,7 @@ import {
   resolveRelatedItems,
 } from "@/services/relationResolver";
 import { normalizeText } from "@/services/helpers/textHelper";
+import { itemsOfTrenches } from "@/services/helpers/trenchHelper";
 import { runExpression } from "@/services/expertSearch";
 
 export const useDataStore = defineStore("data", {
@@ -147,7 +149,7 @@ export const useDataStore = defineStore("data", {
     },
 
     checkedTrenchesItems(state) {
-      return [].concat(...Object.values(state.checkedTrenchesData));
+      return itemsOfTrenches(state.checkedTrenchesData);
     },
 
     uuidIndexByTrench(state) {
@@ -452,19 +454,16 @@ export const useDataStore = defineStore("data", {
             );
           }
 
-          // Update localStorage
-          localStorage.setItem(
-            "lsLocalTrenchesVersion",
-            JSON.stringify(this.checkedTrenchesVersion),
-          );
-
-          // Update IndexedDB
           const db = await openDB();
           await storeDataInIndexedDB(
             db,
             trenchName,
             this.checkedTrenchesData[trenchName],
           );
+          lsStoreCheckedTrenchVersion({
+            trenchName,
+            version: response.data.version,
+          });
         } catch (error) {
           console.error(
             `Error fetching data for trench ${trenchName}: ${error}`,

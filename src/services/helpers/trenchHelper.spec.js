@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   trenchCampaign,
   sortCampaignsNewestFirst,
+  itemsOfTrenches,
 } from "@/services/helpers/trenchHelper";
 
 describe("trenchHelper", () => {
@@ -22,6 +23,19 @@ describe("trenchHelper", () => {
         "AMA23",
         "AMA22",
       ]);
+    });
+  });
+
+  describe("itemsOfTrenches", () => {
+    it("should gather the items of every trench", () => {
+      expect(itemsOfTrenches({ T1: [{ id: 1 }], T2: [{ id: 2 }] })).toEqual([
+        { id: 1 },
+        { id: 2 },
+      ]);
+    });
+
+    it("should skip the empty entries of a trench", () => {
+      expect(itemsOfTrenches({ T1: [{ id: 1 }, null] })).toEqual([{ id: 1 }]);
     });
   });
 });
