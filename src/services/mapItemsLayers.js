@@ -9,6 +9,7 @@ import {
   interpolate,
   progressBetween,
 } from "@/services/helpers/numberHelper";
+import { escapeHtml } from "@/services/helpers/textHelper";
 import i18n from "@/i18n.js";
 
 const DEFAULT_BOUNDS = L.latLngBounds([
@@ -108,7 +109,8 @@ function bindFeatureCallbacks(feature, layer) {
     const label = feature.properties.noCoordinates
       ? `<br/><em>${i18n.global.t("app.approximate_position_no_coordinates")}</em>`
       : "";
-    const html = `<strong>${feature.properties.Trench} ${feature.properties.id}</strong><br/>${feature.properties.title}${label}`;
+    const { Trench, id, title } = feature.properties;
+    const html = `<strong>${escapeHtml(Trench)} ${escapeHtml(id)}</strong><br/>${escapeHtml(title)}${label}`;
     const url = `#/Item/${feature.properties.Trench}/${feature.properties.IdentifierUUID}`;
     layer.on("click", () => window.open(url, "_blank"));
     layer.bindTooltip(html, { direction: "top", offset: [0, -10] });

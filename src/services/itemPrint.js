@@ -1,14 +1,6 @@
 import dayjs from "dayjs";
 import { resolveFieldDefinition } from "@/services/fieldDefinition";
-
-function escapeHtml(value) {
-  return String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+import { escapeHtml } from "@/services/helpers/textHelper";
 
 function fieldLabel(field, group, options) {
   return (
