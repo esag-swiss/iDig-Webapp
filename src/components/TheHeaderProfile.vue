@@ -2,8 +2,8 @@
   <div class="q-pa-xs">
     <q-btn-dropdown
       size="0.8em"
-      :split="!isLoaded"
-      :dropdown-icon="!isLoaded ? 'arrow_drop_down' : 'person'"
+      split
+      dropdown-icon="arrow_drop_down"
       rounded
       :outline="!isLoaded"
       :disable-main-btn="username === ''"
@@ -91,26 +91,37 @@
           </q-item-section>
         </q-item>
         <q-separator />
-        <q-item clickable @click="exportProfiles">
-          <q-item-section avatar>
-            <q-icon name="file_download" color="secondary" />
-          </q-item-section>
-          <q-item-section>
-            <q-item-label>{{ $t("app.exportProfiles") }}</q-item-label>
-          </q-item-section>
-        </q-item>
-        <q-item clickable @click="importProfiles">
+        <q-item clickable data-test="import-profile" @click="importProfile">
           <q-item-section avatar>
             <q-icon name="file_upload" color="secondary" />
           </q-item-section>
           <q-item-section>
-            <q-item-label>{{ $t("app.importProfiles") }}</q-item-label>
+            <q-item-label>{{ $t("app.importProfile") }}</q-item-label>
           </q-item-section>
         </q-item>
       </q-list>
-
-
+      <q-list v-else>
+        <q-item
+          v-close-popup
+          clickable
+          data-test="export-profile"
+          @click="exportProfile"
+        >
+          <q-item-section avatar>
+            <q-icon name="file_download" color="secondary" />
+          </q-item-section>
+          <q-item-section>
+            <q-item-label>{{ $t("app.exportProfile") }}</q-item-label>
+          </q-item-section>
+        </q-item>
+      </q-list>
     </q-btn-dropdown>
+    <TheHeaderProfilePassword
+      v-if="profileWithoutPassword"
+      :profile="profileWithoutPassword"
+      @close="profileWithoutPassword = null"
+      @submit="onPasswordSubmit"
+    />
   </div>
 </template>
 
@@ -118,13 +129,17 @@
 import { mapActions, mapState } from "pinia";
 import { useAppStore } from "@/stores/app";
 import { useDataStore } from "@/stores/data";
+import TheHeaderProfilePassword from "@/components/TheHeaderProfilePassword.vue";
 import {
+  lsLoadProfiles,
   lsStoreProfiles,
   lsStoreProjectsPreferencesBase64,
+  withoutPassword,
 } from "@/services/localStorageManager";
 import { Notify } from "quasar";
 
 export default {
+  components: { TheHeaderProfilePassword },
   emits: ["connect"],
   data() {
     return {
@@ -133,15 +148,14 @@ export default {
       newProject: null,
       newUsername: null,
       newPassword: null,
-      connectionProfiles: JSON.parse(
-        localStorage.getItem("profiles") ||
-          localStorage.getItem("connections") ||
-          "[]",
-      ),
+      profileWithoutPassword: null,
+      connectionProfiles: lsLoadProfiles(),
     };
   },
   computed: {
     ...mapState(useAppStore, [
+      "currentProfile",
+      "lang",
       "server",
       "project",
       "username",
@@ -149,6 +163,20 @@ export default {
       "isLoaded",
     ]),
     ...mapState(useDataStore, ["projectTrenchesNames"]),
+    lastProfile() {
+      return {
+        profile: this.currentProfile || this.username,
+        server: this.server,
+        project: this.project,
+        username: this.username,
+        lang: this.lang,
+      };
+    },
+  },
+  watch: {
+    isLoaded() {
+      this.connectionProfiles = lsLoadProfiles();
+    },
   },
   mounted() {
     if (!localStorage.getItem("profiles")) {
@@ -212,6 +240,20 @@ export default {
     },
 
     onProfileClick(profile) {
+      if (profile.password) {
+        this.connectWithProfile(profile);
+      } else {
+        this.profileWithoutPassword = profile;
+      }
+    },
+
+    onPasswordSubmit(password) {
+      const profile = { ...this.profileWithoutPassword, password };
+      this.profileWithoutPassword = null;
+      this.connectWithProfile(profile);
+    },
+
+    connectWithProfile(profile) {
       this.setCurrentProfile(profile.profile || profile.username);
       this.setServer(profile.server);
       this.setProject(profile.project);
@@ -245,23 +287,18 @@ export default {
       }
     },
 
-    exportProfiles() {
-      const profiles = JSON.parse(
-        localStorage.getItem("profiles") ||
-          localStorage.getItem("connections") || // for backward compatibility
-          "[]",
-      );
+    exportProfile() {
       const dataStr =
         "data:text/json;charset=utf-8," +
-        encodeURIComponent(JSON.stringify(profiles));
+        encodeURIComponent(JSON.stringify([this.lastProfile]));
       const downloadAnchorNode = document.createElement("a");
       downloadAnchorNode.setAttribute("href", dataStr);
-      downloadAnchorNode.setAttribute("download", "profiles.json");
+      downloadAnchorNode.setAttribute("download", "profile.json");
       document.body.appendChild(downloadAnchorNode);
       downloadAnchorNode.click();
       downloadAnchorNode.remove();
     },
-    importProfiles() {
+    importProfile() {
       const input = document.createElement("input");
       input.type = "file";
       input.accept = "application/json";
@@ -284,7 +321,7 @@ export default {
                 item.project !== undefined &&
                 item.username !== undefined
               ) {
-                merged.push(item);
+                merged.push(withoutPassword(item));
               } else {
                 Notify.create({
                   type: "negative",

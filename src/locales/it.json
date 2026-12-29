@@ -27,6 +27,8 @@
     "search_placeholder": "Cerca...",
     "plans": "Piante",
     "close": "Chiudi",
+    "password_of": "Password di {username}",
+    "log_in": "Accedi",
     "search_plans_placeholder": "Cerca una pianta...",
     "group_by": "Raggruppa per",
     "group_by_trench": "Settore",
@@ -192,6 +194,8 @@
       "pages": "pagine"
     },
     "download pref": "Scarica preferences.json",
+    "exportProfile": "Esporta il mio profilo (senza password)",
+    "importProfile": "Importa un profilo",
     "search_mode_basic": "Base",
     "search_mode_expert": "Esperto",
     "search_expert_placeholder": "Espressione JMESPath, es. [?Type=='Context']",

@@ -12,6 +12,33 @@ function lsStoreConnection() {
   localStorage.setItem("project", project);
   localStorage.setItem("username", username);
   localStorage.setItem("password", password);
+  lsStoreProfilePassword({ server, project, username, password });
+}
+
+function lsLoadProfiles() {
+  return JSON.parse(
+    localStorage.getItem("profiles") ||
+      localStorage.getItem("connections") || // for backward compatibility
+      "[]",
+  );
+}
+
+// An imported profile has no password until its first successful connection.
+function lsStoreProfilePassword({ server, project, username, password }) {
+  const profiles = lsLoadProfiles().map((profile) =>
+    profile.server === server &&
+    profile.project === project &&
+    profile.username === username
+      ? { ...profile, password }
+      : profile,
+  );
+  localStorage.setItem("profiles", JSON.stringify(profiles));
+}
+
+function withoutPassword(profile) {
+  const profileToStore = { ...profile };
+  delete profileToStore.password;
+  return profileToStore;
 }
 
 function lsStoreProfiles(profile, server, project, username, password) {
@@ -208,6 +235,8 @@ function lsStoreProjectsPreferencesBase64(preferencesBase64) {
 
 export {
   lsStoreConnection,
+  lsLoadProfiles,
+  withoutPassword,
   lsStoreProfiles,
   lsLoadCurrentProfile,
   lsLoadUsername,
