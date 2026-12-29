@@ -194,7 +194,7 @@
       "pages": "pagine"
     },
     "download pref": "Scarica preferences.json",
-    "exportProfile": "Esporta il mio profilo (senza password)",
+    "exportProfile": "Esporta il mio profilo",
     "importProfile": "Importa un profilo",
     "search_mode_basic": "Base",
     "search_mode_expert": "Esperto",

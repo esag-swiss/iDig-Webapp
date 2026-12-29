@@ -136,6 +136,7 @@ import {
   lsStoreProjectsPreferencesBase64,
   withoutPassword,
 } from "@/services/localStorageManager";
+import { toSafeFileName } from "@/services/helpers/fileNameHelper";
 import { Notify } from "quasar";
 
 export default {
@@ -293,7 +294,10 @@ export default {
         encodeURIComponent(JSON.stringify([this.lastProfile]));
       const downloadAnchorNode = document.createElement("a");
       downloadAnchorNode.setAttribute("href", dataStr);
-      downloadAnchorNode.setAttribute("download", "profile.json");
+      downloadAnchorNode.setAttribute(
+        "download",
+        `profile-${toSafeFileName(this.lastProfile.profile)}.json`,
+      );
       document.body.appendChild(downloadAnchorNode);
       downloadAnchorNode.click();
       downloadAnchorNode.remove();

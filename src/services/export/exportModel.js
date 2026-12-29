@@ -15,6 +15,7 @@ import {
 import { relatedItems } from "@/services/export/exportRelations";
 import { imagesResolver } from "@/services/export/noticeImages";
 import { normalizeTemplate } from "@/services/export/exportTemplates";
+import { toSafeFileName } from "@/services/helpers/fileNameHelper";
 
 // Trench is the webapp's synthetic copy of the sector, already in Source.
 const TECHNICAL_FIELDS = new Set([
@@ -603,11 +604,7 @@ function recordRows({ group, item, skipEmpty }) {
 }
 
 function exportFileName({ model, extension }) {
-  const base = (model.title || "export")
-    .replace(/[\\/:*?"<>|]+/g, "-")
-    .trim()
-    .slice(0, 120);
-  return `${base}.${extension}`;
+  return `${toSafeFileName(model.title || "export")}.${extension}`;
 }
 
 export {
