@@ -27,6 +27,8 @@
     "search_placeholder": "Suchen...",
     "plans": "Pläne",
     "close": "Schließen",
+    "password_of": "Passwort von {username}",
+    "log_in": "Anmelden",
     "search_plans_placeholder": "Plan suchen...",
     "group_by": "Gruppieren nach",
     "group_by_trench": "Sektor",
@@ -192,6 +194,8 @@
       "pages": "Seiten"
     },
     "download pref": "preferences.json herunterladen",
+    "exportProfile": "Mein Profil exportieren",
+    "importProfile": "Ein Profil importieren",
     "search_mode_basic": "Einfach",
     "search_mode_expert": "Experte",
     "search_expert_placeholder": "JMESPath-Ausdruck, z. B. [?Type=='Context']",

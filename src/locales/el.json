@@ -27,6 +27,8 @@
     "search_placeholder": "Αναζήτηση...",
     "plans": "Σχέδια",
     "close": "Κλείσιμο",
+    "password_of": "Κωδικός πρόσβασης του χρήστη {username}",
+    "log_in": "Σύνδεση",
     "search_plans_placeholder": "Αναζήτηση σχεδίου...",
     "group_by": "Ομαδοποίηση κατά",
     "group_by_trench": "Τομέα",
@@ -192,6 +194,8 @@
       "pages": "σελίδες"
     },
     "download pref": "Λήψη του preferences.json",
+    "exportProfile": "Εξαγωγή του προφίλ μου",
+    "importProfile": "Εισαγωγή ενός προφίλ",
     "search_mode_basic": "Βασική",
     "search_mode_expert": "Έμπειρη",
     "search_expert_placeholder": "Έκφραση JMESPath, π.χ. [?Type=='Context']",
