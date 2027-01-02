@@ -79,6 +79,7 @@ import jsPDF from "jspdf";
 import { applyPlugin } from "jspdf-autotable";
 applyPlugin(jsPDF);
 import { openDB, readDataInIndexedDB } from "@/services/indexedDbManager";
+import { escapeHtml } from "@/services/helpers/textHelper";
 import { pushSurvey } from "@/services/pushSurveyService";
 import {
   thumbnailAttachment,
@@ -191,7 +192,7 @@ export default {
           const date = new Date(value);
           return date.toLocaleDateString("fr-FR");
         }
-        return cell.getValue();
+        return escapeHtml(cell.getValue());
       }
       const columns = this.checkedFieldNames.map((fieldName) => ({
         title:
@@ -274,6 +275,8 @@ export default {
         "",
       printFooter: new Date().toLocaleDateString("fr-FR"),
       movableColumns: true,
+      groupHeader: (value, count) =>
+        `${escapeHtml(value)}<span>(${count} ${count === 1 ? "item" : "items"})</span>`,
       columns: this.columnsTabulator, //define table columns
       height: "97%",
       rowFormatter: (row) => {
@@ -519,7 +522,9 @@ export default {
       } else if (fieldName === "Type" || fieldName === "Subtype") {
         return (cell) => {
           const value = cell.getValue();
-          return this.projectPreferencesTypesTranslation[value] ?? value;
+          return escapeHtml(
+            this.projectPreferencesTypesTranslation[value] ?? value,
+          );
         };
       } else if (
         fieldName === "RightsSidelined" ||

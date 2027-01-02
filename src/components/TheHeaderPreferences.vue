@@ -416,7 +416,6 @@ export default {
         Notify.create({
           type: "positive",
           message,
-          html: true,
           timeout: 10000,
         });
       } catch (e) {

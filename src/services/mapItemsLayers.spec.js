@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, it, expect } from "vitest";
 import L from "leaflet";
+import { createPinia, setActivePinia } from "pinia";
+import { decimalToHexFloat } from "@/services/coverageSerialized";
 import {
   fitMapOnNoCoordinatesItemsOnly,
+  loadItemsLayer,
   noCoordinatesRadiusForZoom,
 } from "@/services/mapItemsLayers";
 
@@ -147,6 +150,46 @@ describe("mapItemsLayers", () => {
       it("should not move the map", () => {
         expect(viewOf(map)).toEqual(INITIAL_VIEW);
       });
+    });
+  });
+
+  describe("loadItemsLayer", () => {
+    let map;
+
+    function tooltipElementOf(item) {
+      const layer = loadItemsLayer({
+        map,
+        currentItemsLayer: null,
+        items: [item],
+        fitBounds: false,
+      });
+      const [marker] = layer.getLayers();
+      return marker.openTooltip().getTooltip().getElement();
+    }
+
+    beforeEach(() => {
+      setActivePinia(createPinia());
+      map = createMap();
+    });
+
+    afterEach(() => {
+      map.remove();
+    });
+
+    it("should show the item title in the tooltip as it was typed", () => {
+      const tooltip = tooltipElementOf({
+        IdentifierUUID: "uuid-1",
+        Trench: "T1",
+        Identifier: "12",
+        Type: "Artifact",
+        Title: "Lamp <b>3</b> & lid",
+        CoverageSerialized: [
+          `x=${decimalToHexFloat(23.81)}`,
+          `y=${decimalToHexFloat(38.39)}`,
+        ].join("\n"),
+      });
+
+      expect(tooltip.textContent).toBe("T1 12Lamp <b>3</b> & lid");
     });
   });
 });
